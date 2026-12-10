@@ -1,6 +1,6 @@
 # 平安貴族ゲーム（heian-court）
 
-**状態：調査・設計／ゲーム未実装／GitHub Pages未公開**
+**状態：G1架空世界のWeb試作／GitHub Pages未公開／史実確定モード未解放**
 
 平安朝の官職・家系・婚姻・宮廷人脈を学びながら、さまざまな出自から一生を生きるWebゲームの構想。
 
@@ -31,8 +31,12 @@
 
 App Factory [Issue #18](https://github.com/moyashimisosoup/app-factory/issues/18)から、[作成Run #41666014046](https://github.com/moyashimisosoup/app-factory/actions/runs/41666014046)で `yama-books/heian-court` を**Public**に作成済み。初期main commit: `e755fb6cb59508dc0ed0b3c6c5bfed4bb495c0c1`。
 
-設計基礎文書をGitHubに配置する段階。**現状はゲーム本体コード・ブラウザ試作・API・Pages公開・実機テストのいずれも未実施**。
+## G1を試す（未公開の試作）
 
-次は、史実採用のための「一条朝1000年前後の人物・官職・婚姻・後見・年次」を出典付き候補表として整理する。最初から全機能を実装せず、小さな試作へつなげる。
+- [Web本体](web/index.html)（GitHub上ではソース表示。Pages URLではありません）。
+- リポジトリを取得して web/index.html をブラウザで開くか、リポジトリのルートから `python -m http.server 8000 --directory web` を実行し、http://localhost:8000 を開く。ファイルURLではブラウザによって端末内保存が制限される。
+- 中央実務・女房奉仕・地方官家の3経路、四季、NPCの行動、創作イベントと返答、人物列伝、localStorageによる進行保存。
+- エンジン検査: `node tests/g1.test.cjs`。ブラウザ検査: `npm install --no-save --package-lock=false playwright@1.51.1`、`npx playwright install chromium`、`node tests/browser.test.cjs`。GitHub Actionsでも検査する（公開処理なし）。
+- [G1ルール](docs/G1_RULES.md) と [実装差分・検収方針](docs/G1_IMPLEMENTATION.md) を参照。史料採用0件。史実モード、API、交流、Pages配備は未実施。試作の使用感・検査結果を確認した後に次段階を決定する。
 
 > APP-IDはSession Deck台帳との採番整合を確認してから正式確定する。
