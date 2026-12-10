@@ -39,10 +39,10 @@ const server = http.createServer((req,res)=>{
           assert.equal(s.rank,null);assert.equal(s.officeAssignments.length,0);
           assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
         }
-        await page.getByRole('heading',{name:/の一年$/}).waitFor();
+        await page.getByRole('heading',{level:2,name:/の一年$/}).waitFor();
         await page.getByRole('button',{name:'別の人生を始める'}).click();
         await page.getByRole('button',{name:'取り消す'}).click();
-        await page.getByRole('heading',{name:/の一年$/}).waitFor();
+        await page.getByRole('heading',{level:2,name:/の一年$/}).waitFor();
         await page.getByRole('button',{name:'別の人生を始める'}).click();
         await page.getByRole('button',{name:'削除してはじめる'}).click();
         assert.equal(await page.evaluate(()=>localStorage.getItem('heian-court.g1.v1')),null);
