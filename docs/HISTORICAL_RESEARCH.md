@@ -66,3 +66,8 @@
 - [追加主張12件](history/H1B2_CLAIMS.md)：前回主張の補強・留保を含む。論文中の史料引用、版面確認、抽出テキスト、訳文、解釈を分離。採用0件。
 - [制度・行動モデル素案](history/INSTITUTION_MODEL_DRAFT.md)：職務と社交・兼官・称号・場所・人脈の分離。史実・実装の確定ではない。
 - [CHECKPOINT](checkpoints/H1B2_H2_PREVIEW_20261210.md)。次は原典の該当コマ・頁照合とH2-1の組織・職掌表を進める。
+
+## H2-1 制度調査（2026-12-10 JST）
+- [制度カタログ11組織](history/INSTITUTION_CATALOG.md)、[制度出典25件](history/H2_SOURCES.md)、[出自別キャリア・職務案](history/CAREER_AND_DUTY_MODEL.md)。
+- 制度一般の公開解説を整理。長保2年固有の職員・員数・位階・任官要件は未確定。H1の原典照合・採用状態を変更しない。
+- [H2-1 CHECKPOINT](checkpoints/H21_INSTITUTIONS_20261210.md)。次はH2-2個別職務と最小役割セットの検討。
