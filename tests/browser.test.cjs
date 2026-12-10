@@ -30,8 +30,8 @@ const server = http.createServer((req,res)=>{
         await page.getByRole('button',{name:/文書を学ぶ/}).click();
         await page.getByRole('button',{name:/休息する/}).click();
         assert(await page.getByText('自由行動の残り 0 / 2',{exact:true}).count()>0);
-        await page.getByRole('button',{name:/1  文書を学ぶ/}).click();
-        await page.getByRole('button',{name:/1  休息する/}).click();
+        await page.locator('.filled-slot').first().click();
+        await page.locator('.filled-slot').first().click();
         for(let turn=0;turn<4;turn++){
           await page.getByRole('button',{name:/休息する/}).click();
           await page.getByRole('button',{name:'今季を終える'}).click();
