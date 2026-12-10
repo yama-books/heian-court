@@ -58,7 +58,11 @@ jobs:
         run: |
           for i in {1..15}; do
             count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '.total_count' || true)
-            if [ "$count" = 1 ]; then exit 0; fi
+            if [ "$count" = 1 ]; then
+              sleep 15
+              stable=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME" --jq '.total_count' || true)
+              if [ "$stable" = 1 ]; then exit 0; fi
+            fi
             if [ -n "$count" ] && [ "$count" -gt 1 ] 2>/dev/null; then echo 'Duplicate deployment artifact'; exit 1; fi
             sleep 4
           done

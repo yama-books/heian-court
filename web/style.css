@@ -9,3 +9,5 @@
 .persona{display:block;color:#5f5748;font-size:.86rem}.bond-tag{display:inline-block;background:#e5eadc;color:#48624a;padding:.15rem .55rem;border-radius:4px;font-size:.78rem}.life-list{display:grid;gap:.4rem}.milestone{background:#f3eddf;border-left:3px solid #a58c58;padding:.55rem;font-size:.85rem}.grid>aside .panel:nth-child(3){grid-column:1/-1}.person-info .note{overflow-wrap:anywhere}
 
 @media(max-width:650px){.grid>aside .panel:nth-child(4){grid-column:1/-1}}.person-info .bond-tag{display:table;margin:.25rem 0}.event-choice .note{overflow-wrap:anywhere}
+
+.career-ladder{display:grid;gap:.45rem}.career-step{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.45rem;border:1px solid var(--line);padding:.5rem;border-radius:8px}.career-step.active{background:#e9e1cb;border-color:#a48c5e}.career-num{background:#e5dbca;border-radius:50%;font-size:.72rem;width:23px;height:23px;display:grid;place-items:center}.career-step strong{font-size:.85rem;overflow-wrap:anywhere}.career-step .note{font-size:.68rem}@media(max-width:650px){.grid>aside .panel:nth-child(5){grid-column:1/-1}}
