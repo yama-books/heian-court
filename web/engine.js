@@ -39,7 +39,7 @@ function createEngine(){
   function create(route,seed=1,mode=MODE){
     if(mode!==MODE)fail("史実確定モードは未解放です。");
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)fail("シードが不正です。");
-    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
+    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],fictionSlotOwner:null,appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
     if(route==="random")route=Object.keys(ROUTES)[Math.floor(rng(s)*3)];
     if(!Object.hasOwn(ROUTES,route))fail("出自を選んでください。");
     const r=ROUTES[route];s.route=route;s.player={id:"player",name:r.name,role:r.role,alive:true};
@@ -93,9 +93,11 @@ function createEngine(){
     const next=clone(s),logs=[],used=[];if(!Array.isArray(actions)||actions.length>2)fail("任意行動は2枠まで");
     applyDuty(next,index,logs);for(const a of actions)apply(next,a,used,logs);return {state:next,logs,used};
   }
-  function resolveSlots(applicants,capacity){
+  function resolveSlots(applicants,capacity,random){
     if(!Number.isInteger(capacity)||capacity<0)return {status:"unknown",winners:[]};
-    return {status:"resolved",winners:[...new Set(applicants)].sort().slice(0,capacity)};
+    const order=[...new Set(applicants)].sort();
+    if(random)for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    return {status:"resolved",winners:order.slice(0,capacity)};
   }
   function npcTurn(s,before){
     const visible=[],plans=before.npc.map(n=>{
@@ -125,7 +127,7 @@ function createEngine(){
   function makeEvent(s,forced){
     const choices=["F01","F02","F05","F06"];
     if(s.route==="K02"&&s.serviceActive)choices.push("F03");
-    if(s.route==="K01"&&!s.fictionRoles.length)choices.push("F04");
+    if(s.route==="K01"&&!s.fictionSlotOwner)choices.push("F04");
     const id=forced===undefined?(rng(s)<0.15?null:choices[Math.floor(rng(s)*choices.length)]):forced;
     if(!id)return null;if(!choices.includes(id))fail("この事件は現在の立場では発生しません");
     if(id==="F03")s.serviceActive=false;
@@ -147,13 +149,27 @@ function createEngine(){
     if(p.id==="F01"&&choice==="accept"){if(!n.invited.includes(r.patron))n.invited.push(r.patron);trust(n,"player",r.patron);}
     if(p.id==="F02"&&choice==="help"){if(n.fatigue>=5)fail("疲労が高いため事情を話してください");trust(n,"player",r.colleague[0]);change(n,"fatigue",1);}
     if(p.id==="F03"&&choice==="seek"){n.serviceActive=true;result+="（架空の奉仕先で再開）";}else if(p.id==="F03"){change(n,"fatigue",-1);}
-    if(p.id==="F04"&&choice==="apply"){
-      const eligible=Number.isInteger(p.capacity)&&p.capacity>=0&&n.writing>=2&&edge(n,"player",r.patron).trust>=2;
-      n.appointmentApplications.push({turn:n.turn,stage:"application",role:"架空の補助職"});
-      const status=!Number.isInteger(p.capacity)?"unknown":eligible?"eligible":"ineligible";
-      n.appointmentApplications.push({turn:n.turn,stage:"review",status});
-      if(status==="eligible"){const winners=resolveSlots(["player","clerk","messenger"],p.capacity).winners;const win=winners.includes("player");n.appointmentApplications.push({turn:n.turn,stage:"decision",status:win?"selected":"not_selected",winners});if(win)n.fictionRoles.push("架空の補助職");result+=win?"：架空の補助職に選ばれた。":"：今回は選ばれなかった。";}
-      else result+="："+(status==="unknown"?"条件不明のため保留":"条件を満たさず見送り");
+    if(p.id==="F04"){
+      const applying=choice==="apply";
+      const known=Number.isInteger(p.capacity)&&p.capacity>=0;
+      const eligible=known&&p.capacity>0&&!n.fictionSlotOwner&&n.writing>=2&&edge(n,"player",r.patron).trust>=2;
+      if(applying){
+        n.appointmentApplications.push({turn:n.turn,stage:"application",role:"架空の補助職"});
+        n.appointmentApplications.push({turn:n.turn,stage:"review",status:!known?"unknown":eligible?"eligible":"ineligible"});
+      }
+      if(known&&p.capacity>0&&!n.fictionSlotOwner){
+        const applicants=n.npc.filter(x=>["clerk","messenger"].includes(x.id)&&x.alive&&x.fatigue<5).map(x=>x.id);
+        if(applying&&eligible)applicants.push("player");
+        const winners=resolveSlots(applicants,1,()=>rng(n)).winners;
+        if(winners.length)n.fictionSlotOwner=winners[0];
+        const win=winners.includes("player");
+        if(applying&&eligible){
+          n.appointmentApplications.push({turn:n.turn,stage:"decision",status:win?"selected":"not_selected",winners});
+          if(win)n.fictionRoles.push("架空の補助職");
+        }
+        if(applying)result+=eligible?(win?"：架空の補助職に選ばれた。":"：今回は選ばれなかった。"):"：条件を満たさず見送り";
+        if(n.fictionSlotOwner&&n.fictionSlotOwner!=="player")result+="（別の候補が選ばれた。）";
+      }else if(applying)result+=known?"：空きなし":"：条件不明のため保留";
     }
     if(p.id==="F05"&&choice==="advise"){if(n.fatigue>=5)fail("疲労が高いため見守ることを選べます");change(n,"writing",1);change(n,"fatigue",1);trust(n,"player",r.family[0]);}
     if(p.id==="F06")result+="（真偽不明）";
@@ -169,6 +185,7 @@ function createEngine(){
     const ids=["player",...NPCS.map(n=>n[0])];for(const a of ids)for(const b of ids)if(a!==b&&!["trust","obligation","rivalry"].every(k=>isInt(edge(s,a,b)?.[k],0,3)))fail("関係データが不正です");
     if(!Array.isArray(s.chronicle)||s.chronicle.length!==s.turn||!s.chronicle.every((x,i)=>x.turn===i+1&&x.kind==="GAME_FICTION"&&x.season===SEASONS[i]&&Array.isArray(x.actions)&&x.actions.every(y=>typeof y==="string")&&Array.isArray(x.npc)&&x.npc.every(y=>typeof y==="string")&&typeof x.duty==="string"&&(x.event===null||(eventOptions(x.event.id)&&typeof x.event.text==="string"&&(x.event.response===null||typeof x.event.response==="string")))))fail("来歴が不正です");
     if(!Array.isArray(s.dutyRecords)||s.dutyRecords.length!==s.turn||!Array.isArray(s.appointmentApplications)||!Array.isArray(s.fictionRoles)||!Array.isArray(s.invited)||s.invited.some(x=>!ids.includes(x))||typeof s.serviceActive!=="boolean")fail("履歴が不正です");
+    if(![null,"player","clerk","messenger"].includes(s.fictionSlotOwner)||s.fictionRoles.length!==(s.fictionSlotOwner==="player"?1:0)||s.fictionRoles.some(x=>x!=="架空の補助職"))fail("架空の役割が不正です");
     if(s.pending!==null){const p=s.pending,expected=eventOptions(p.id);if(!expected||p.turn!==s.turn||s.turn===0||s.chronicle.at(-1)?.event?.id!==p.id||s.chronicle.at(-1).event.response!==null||JSON.stringify(p.choices)!==JSON.stringify(expected.choices)||p.title!==expected.title||p.text!==expected.text||p.kind!=="GAME_FICTION"||(p.capacity!==null&&p.capacity!==1))fail("出来事が不正です");}
     else if(s.chronicle.some(x=>x.event&&x.event.response===null))fail("未解決の出来事があります");
     return s;
