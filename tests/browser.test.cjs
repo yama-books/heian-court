@@ -65,6 +65,29 @@ const server = http.createServer((req,res)=>{
         await context.close();
       }
     }
+    // Deterministic family flow uses a valid one-season save, then actual UI interactions.
+    const E=require('../web/engine.js');
+    const first=E.advance(E.create('K01',7),{turn:0,duty:0,actions:[{id:'A18'}]},{npc:false,events:false});
+    const familyContext=await browser.newContext({viewport:{width:390,height:844}}),familyPage=await familyContext.newPage();
+    await familyPage.goto(url);await familyPage.evaluate(s=>localStorage.setItem('heian-court.g1.v1',JSON.stringify(s)),first);await familyPage.reload();
+    await familyPage.locator('.action-card .choice').filter({hasText:'縁談の紹介を頼む'}).click();
+    await familyPage.getByRole('button',{name:'今季を終える'}).click();
+    await familyPage.getByRole('button',{name:/浅葱.*知り合う/}).click();
+    await familyPage.reload();
+    assert(await familyPage.getByText('交流中の人物',{exact:true}).isVisible());
+    for(let i=0;i<2;i++){
+      await familyPage.locator('.action-card .choice').filter({hasText:'文を交わす'}).click();
+      await familyPage.locator('.action-card .choice').filter({hasText:'休息する'}).click();
+      await familyPage.getByRole('button',{name:'今季を終える'}).click();
+      if(i===0){const e=familyPage.getByRole('heading',{name:'季節の出来事'});if(await e.count())await e.locator('..').locator('button:enabled').last().click();}
+    }
+    await familyPage.getByRole('button',{name:/互いの意思で婚姻する/}).click();
+    await familyPage.getByRole('heading',{level:2,name:/の一年$/}).waitFor();
+    await familyPage.getByRole('button',{name:'次の一年へ進む'}).click();await familyPage.reload();
+    assert(await familyPage.getByText('配偶者',{exact:true}).isVisible());
+    const married=await familyPage.evaluate(()=>JSON.parse(localStorage.getItem('heian-court.g1.v1')));
+    assert.equal(married.familyLife.partner.stage,'married');assert.equal(married.rank,null);
+    await familyContext.close();console.log('PASS browser voluntary family flow and reload');
     const context=await browser.newContext();const page=await context.newPage();
     await page.goto(url);await page.evaluate(()=>localStorage.setItem('heian-court.g1.v1','{broken'));await page.reload();
     await page.getByRole('heading',{name:'保存データを保護しています'}).waitFor();
