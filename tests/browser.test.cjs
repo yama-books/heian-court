@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../web');
 const files = new Set(['index.html','engine.js','app.js','style.css']);
 const server = http.createServer((req,res)=>{
-  const name = req.url==='/'?'index.html':req.url.slice(1);
+  const name = req.url==='/'?'index.html':req.url.split('?')[0].slice(1);
   if(!files.has(name)){res.writeHead(404);return res.end();}
   const mime = name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css':'application/javascript';
   res.writeHead(200,{'Content-Type':mime});res.end(fs.readFileSync(path.join(root,name)));
@@ -24,6 +24,14 @@ const server = http.createServer((req,res)=>{
         page.on('request',r=>{if(!r.url().startsWith(url))external.push(r.url())});
         await page.goto(url);
         await page.getByRole('button',{name:new RegExp(route)}).click();
+        await page.getByLabel('目指す生き方').selectOption('study');
+        assert(await page.locator('.portrait').count()>=7);
+        assert(await page.locator('.ability svg').count());
+        await page.getByRole('button',{name:/文書を学ぶ/}).click();
+        await page.getByRole('button',{name:/休息する/}).click();
+        assert(await page.getByText('自由行動の残り 0 / 2',{exact:true}).count()>0);
+        await page.getByRole('button',{name:/1  文書を学ぶ/}).click();
+        await page.getByRole('button',{name:/1  休息する/}).click();
         for(let turn=0;turn<4;turn++){
           await page.getByRole('button',{name:/休息する/}).click();
           await page.getByRole('button',{name:'今季を終える'}).click();
@@ -43,7 +51,10 @@ const server = http.createServer((req,res)=>{
         await page.getByRole('button',{name:'別の人生を始める'}).click();
         await page.getByRole('button',{name:'取り消す'}).click();
         await page.getByRole('heading',{level:2,name:/の一年$/}).waitFor();
-        await page.getByRole('button',{name:'別の人生を始める'}).click();
+        await page.getByRole('button',{name:'次の一年へ進む'}).click();
+        assert(await page.getByText('2年目',{exact:true}).count());
+        await page.reload();
+        await page.getByRole('button',{name:'初期化',exact:true}).click();
         await page.getByRole('button',{name:'削除してはじめる'}).click();
         assert.equal(await page.evaluate(()=>localStorage.getItem('heian-court.g1.v1')),null);
         assert.equal(errors.length,0,errors.join(';'));assert.equal(external.length,0,external.join(';'));
