@@ -1,0 +1,62 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../web');
+const files = new Set(['index.html','engine.js','app.js','style.css']);
+const server = http.createServer((req,res)=>{
+  const name = req.url==='/'?'index.html':req.url.slice(1);
+  if(!files.has(name)){res.writeHead(404);return res.end();}
+  const mime = name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css':'application/javascript';
+  res.writeHead(200,{'Content-Type':mime});res.end(fs.readFileSync(path.join(root,name)));
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const url='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({headless:true});
+  try {
+    for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+      for(const route of ['中央実務','女房奉仕','地方官家']){
+        const context=await browser.newContext({viewport});
+        const page=await context.newPage();const errors=[],external=[];
+        page.on('pageerror',e=>errors.push(e.message));
+        page.on('request',r=>{if(!r.url().startsWith(url))external.push(r.url())});
+        await page.goto(url);
+        await page.getByRole('button',{name:new RegExp(route)}).click();
+        for(let turn=0;turn<4;turn++){
+          await page.getByRole('button',{name:/休息する/}).click();
+          await page.getByRole('button',{name:'今季を終える'}).click();
+          // Reload after every committed turn, including pending events.
+          await page.reload();
+          const event=page.getByRole('heading',{name:'季節の出来事'});
+          if(await event.count()){
+            const section=event.locator('..');
+            await section.locator('button:enabled').first().click();
+          }
+          const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('heian-court.g1.v1')));
+          assert.equal(s.turn,turn+1);assert.equal(s.chronicle.length,turn+1);assert.equal(s.pending,null);
+          assert.equal(s.rank,null);assert.equal(s.officeAssignments.length,0);
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
+        }
+        await page.getByRole('heading',{name:/の一年$/}).waitFor();
+        await page.getByRole('button',{name:'別の人生を始める'}).click();
+        await page.getByRole('button',{name:'取り消す'}).click();
+        await page.getByRole('heading',{name:/の一年$/}).waitFor();
+        await page.getByRole('button',{name:'別の人生を始める'}).click();
+        await page.getByRole('button',{name:'削除してはじめる'}).click();
+        assert.equal(await page.evaluate(()=>localStorage.getItem('heian-court.g1.v1')),null);
+        assert.equal(errors.length,0,errors.join(';'));assert.equal(external.length,0,external.join(';'));
+        console.log('PASS browser '+viewport.width+'px '+route+' 4 seasons, reload, reset, layout, no network');
+        await context.close();
+      }
+    }
+    const context=await browser.newContext();const page=await context.newPage();
+    await page.goto(url);await page.evaluate(()=>localStorage.setItem('heian-court.g1.v1','{broken'));await page.reload();
+    await page.getByRole('heading',{name:'保存データを保護しています'}).waitFor();
+    await page.getByRole('button',{name:'初期化を確認する'}).click();await page.getByRole('button',{name:'取り消す'}).click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('heian-court.g1.v1')),'{broken');
+    console.log('PASS browser corrupted save preserved');
+    await context.close();
+  } finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
