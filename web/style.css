@@ -7,3 +7,5 @@
 .action-card .choice:disabled{cursor:not-allowed}.player-bio h2{overflow-wrap:anywhere}.event-choice:disabled{border-color:#d8c4ae}.grid>aside .panel select{max-width:100%}.person-info .meter .row{flex-wrap:nowrap}.ability svg{overflow:visible}
 
 .persona{display:block;color:#5f5748;font-size:.86rem}.bond-tag{display:inline-block;background:#e5eadc;color:#48624a;padding:.15rem .55rem;border-radius:4px;font-size:.78rem}.life-list{display:grid;gap:.4rem}.milestone{background:#f3eddf;border-left:3px solid #a58c58;padding:.55rem;font-size:.85rem}.grid>aside .panel:nth-child(3){grid-column:1/-1}.person-info .note{overflow-wrap:anywhere}
+
+@media(max-width:650px){.grid>aside .panel:nth-child(4){grid-column:1/-1}}.person-info .bond-tag{display:table;margin:.25rem 0}.event-choice .note{overflow-wrap:anywhere}
