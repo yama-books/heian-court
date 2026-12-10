@@ -27,6 +27,9 @@ const server = http.createServer((req,res)=>{
         await page.getByLabel('目指す生き方').selectOption('study');
         assert(await page.locator('.portrait').count()>=7);
         assert(await page.locator('.ability svg').count());
+        assert(await page.getByRole('heading',{name:'人生の足跡'}).count());
+        await page.getByText('人物一覧・信頼関係',{exact:true}).click();
+        assert(await page.getByText('相手からの信頼',{exact:true}).first().isVisible());
         await page.getByRole('button',{name:/文書を学ぶ/}).click();
         await page.getByRole('button',{name:/休息する/}).click();
         assert(await page.getByText('自由行動の残り 0 / 2',{exact:true}).count()>0);
