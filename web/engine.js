@@ -1,7 +1,8 @@
 /* G1: entirely fictional sandbox; no historical records loaded. */
 function createEngine(){
   "use strict";
-  const VERSION=1,MODE="sandbox_fiction",SEASONS=["春","夏","秋","冬"];
+  const VERSION=1,MODE="sandbox_fiction",SEASONS=["春","夏","秋","冬"],MAX_TURNS=20;
+  const GOALS={career:{name:"務めを極める",skill:"writing",target:5},culture:{name:"文芸を磨く",skill:"etiquette",target:5},study:{name:"学問を深める",skill:"learning",target:5},ties:{name:"人との縁を育てる",skill:"ties",target:3},house:{name:"家の暮らしを守る",skill:"householdFunds",target:7},quiet:{name:"健やかに暮らす",skill:"rest",target:4}};
   const ROUTES={
     K01:{title:"中央実務",name:"篠の若君",role:"中央実務係（架空）",desc:"記録と文書、人脈を育てる。",duties:[["書類の整理","writing","patron"],["記録の点検","learning","clerk"]],patron:"patron",contact:["patron","clerk","messenger"],family:["family"],colleague:["clerk"],funds:false,skill:"writing"},
     K02:{title:"女房奉仕",name:"小萩",role:"女房（架空の女主人に奉仕）",desc:"奉仕、文芸、同僚との交流を重ねる。",duties:[["身辺奉仕","etiquette","lady"],["儀礼の準備","etiquette","lady"]],patron:"lady",contact:["lady","companion","messenger"],family:["family"],colleague:["companion"],funds:false,skill:"etiquette"},
@@ -39,7 +40,7 @@ function createEngine(){
   function create(route,seed=1,mode=MODE){
     if(mode!==MODE)fail("史実確定モードは未解放です。");
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)fail("シードが不正です。");
-    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],fictionSlotOwner:null,appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
+    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,limit:4,goal:null,owedHelp:[],route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],fictionSlotOwner:null,appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
     if(route==="random")route=Object.keys(ROUTES)[Math.floor(rng(s)*3)];
     if(!Object.hasOwn(ROUTES,route))fail("出自を選んでください。");
     const r=ROUTES[route];s.route=route;s.player={id:"player",name:r.name,role:r.role,alive:true};
@@ -49,21 +50,34 @@ function createEngine(){
   }
   function contact(s,id){const r=ROUTES[s.route];return s.npc.some(n=>n.id===id&&n.alive)&&(r.contact.includes(id)||r.family.includes(id)||s.invited.includes(id));}
   function duties(s){const r=ROUTES[s.route];return s.route==="K02"&&!s.serviceActive?[["家族と相談する","etiquette","family"],["次の奉仕に備える","learning",null]]:r.duties;}
-  function check(s,a,used=[]){
-    if(!a||!Object.hasOwn(ACTIONS,a.id))return "不明な行動";
+  function conditions(s,a,used=[],slots=2){
+    const out=[],add=(ok,reason,hint,code)=>out.push({ok,reason,hint,code});
+    if(!a||!Object.hasOwn(ACTIONS,a.id))return [{ok:false,reason:"不明な行動",hint:"別の行動を選ぶ",code:"unknown"}];
     const r=ROUTES[s.route],id=a.id,t=a.target||null;
-    if(!s.player.alive)return "行動できる状態ではありません";
-    if(s.fatigue>=5&&["A11","A12","A13","A14","A15","A16","A19","A21","A22"].includes(id))return "疲労が高いため休息が必要";
-    if(ACTIONS[id].target&&!contact(s,t))return "接触できる相手を選んでください";
-    if(!["A18"].includes(id)&&used.includes(id+":"+(t||"")))return "今季は同じ行動を重ねられません";
-    if(id==="A15"&&!r.funds)return "家の資源を扱う許可がありません";
-    if(id==="A17"&&(!contact(s,r.patron)||edge(s,"player",r.patron).trust<2||s[r.skill]<2))return "後見者への信頼2・技能2が必要";
-    if(id==="A19"&&!r.colleague.includes(t))return "同僚に限られます";
-    if(id==="A20"&&(!r.family.some(x=>contact(s,x))||s.householdFunds<1))return "連絡先または家の資源が不足";
-    if(id==="A21"&&(s.route!=="K02"||!s.serviceActive))return "有効な奉仕先が必要";
-    if(id==="A22"&&(s.route!=="K03"||!r.funds))return "家政の許可が必要";
-    return null;
+    add(slots>0,"自由行動の残り "+slots+" / 2","選択済みの行動を取り消す","slots");
+    add(s.player.alive,"行動できる状態","現在は行動できません","alive");
+    if(["A11","A12","A13","A14","A15","A16","A19","A21","A22"].includes(id))add(s.fatigue<5,"予定後の疲労 "+s.fatigue+" / 6（4以下が必要）","休息を先に選ぶか、他の予定を取り消す","fatigue");
+    if(ACTIONS[id].target)add(contact(s,t),"相手との接触が可能","接触できる相手を選ぶ","contact");
+    if(id!=="A18")add(!used.includes(id+":"+(t||"")),"今季は未実行","別の行動を選ぶ","duplicate");
+    if(id==="A15")add(r.funds,"家政を扱う立場","地方官家の経路で可能","role");
+    if(id==="A17"){
+      const name=s.npc.find(n=>n.id===r.patron)?.name||"後見者";
+      add(contact(s,r.patron),name+"に接触できる","訪問できる関係を作る","contact");
+      const trust=edge(s,"player",r.patron)?.trust??0;
+      add(trust>=2,name+"への信頼 "+trust+" / 2","後見者への訪問や務めで信頼を育てる","trust");
+      const label=r.skill==="etiquette"?"礼法":"文書";
+      add(s[r.skill]>=2,label+"技能 "+s[r.skill]+" / 2",label+"を学ぶ","skill");
+    }
+    if(id==="A19")add(r.colleague.includes(t),"同僚である","同僚を相手に選ぶ","role");
+    if(id==="A20"){add(r.family.some(x=>contact(s,x)),"家族との連絡経路","家族との接触が必要","contact");add(s.householdFunds>=1,"家の資源 "+s.householdFunds+" / 1","資源を確保する","funds");}
+    if(id==="A21")add(s.route==="K02"&&s.serviceActive,"女房として有効な奉仕先がある","女房奉仕の経路で奉仕を再開する","role");
+    if(id==="A22")add(s.route==="K03"&&r.funds,"地方官家の家政を担当する","地方官家の経路で可能","role");
+    return out;
   }
+  function check(s,a,used=[]){const bad=conditions(s,a,used).find(x=>!x.ok);return bad?bad.reason+"："+bad.hint:null;}
+  function setGoal(s,id){if(!Object.hasOwn(GOALS,id))fail("不明な生き方");const n=clone(s);n.goal=id;return n;}
+  function goalProgress(s){const g=GOALS[s.goal];if(!g)return null;const value=g.skill==="ties"?s.npc.filter(n=>edge(s,"player",n.id).trust>=2).length:g.skill==="rest"?Math.max(0,6-s.fatigue):s[g.skill];return {name:g.name,value,target:g.target,met:value>=g.target};}
+  function continueLife(s){if(s.pending||s.turn!==s.limit||s.limit>=MAX_TURNS)fail("次の年へ進める状態ではありません");const n=clone(s);n.limit=Math.min(MAX_TURNS,s.limit+4);return n;}
   function apply(s,a,used,logs){
     const error=check(s,a,used);if(error)fail(error);const r=ROUTES[s.route],id=a.id,t=a.target||null;
     switch(id){
@@ -117,7 +131,7 @@ function createEngine(){
   function eventOptions(id){
     return ({
       F01:{title:"後見者からの招待",text:"交流の機会が届いた。",choices:[["accept","招待を受ける"],["decline","今回は見送る"]]},
-      F02:{title:"同僚の頼み",text:"同僚から手伝いを頼まれた。",choices:[["help","手を貸す"],["decline","事情を話して断る"]]},
+      F02:{title:"同僚の頼み",text:"「ひとりでは手が回らぬのです。少しお力を貸していただけませんか」",choices:[["help","しっかり手を貸す"],["strain","無理をしてでも手伝う"],["partial","少しだけ手伝う"],["promise","翌季に手伝う約束をする"],["decline","事情を話して断る"]]},
       F03:{title:"奉仕先の変化",text:"女主人の都合で奉仕が一時停止した。",choices:[["seek","別の奉仕先を探す"],["rest","休み、家族と相談する"]]},
       F04:{title:"架空の人事の機会",text:"架空の補助職に空きがある。正式な官職ではない。",choices:[["apply","応募する"],["decline","応募しない"]]},
       F05:{title:"地方からの消息",text:"家政に関する相談が届いた。",choices:[["advise","書状で助言する"],["decline","見守る"]]},
@@ -135,11 +149,15 @@ function createEngine(){
   }
   function advance(s,{turn,duty,actions=[],mode=MODE}={},opts={}){
     if(mode!==MODE||s.mode!==MODE)fail("史実確定モードは未解放です");
-    if(s.turn!==turn||s.turn>=4)fail("この季節はすでに終了しています");
+    if(s.turn!==turn||s.turn>=s.limit)fail("この季節はすでに終了しています");
     if(s.pending)fail("先に出来事への返答を選んでください");
-    const {state:n,logs}=preview(s,duty,actions);const npcLogs=opts.npc===false?[]:npcTurn(n,s);
+    const {state:n,logs}=preview(s,duty,actions);
+    const due=n.owedHelp.filter(x=>x.due===s.turn+1);
+    for(const p of due){const name=n.npc.find(x=>x.id===p.target)?.name||"同僚";if(n.fatigue<=4){trust(n,"player",p.target);change(n,"fatigue",1);logs.push(name+"との約束を果たした（疲労+1）。");}else if(s.turn+1<MAX_TURNS){logs.push(name+"への約束を次の季節に延ばした。");p.due++;}else{logs.push(name+"への約束を果たせなかった。");}}
+    n.owedHelp=n.owedHelp.filter(x=>x.due>s.turn+1);
+    const npcLogs=opts.npc===false?[]:npcTurn(n,s);
     n.turn++;n.pending=opts.events===false?null:makeEvent(n,opts.event);
-    n.chronicle.push({turn:n.turn,season:SEASONS[n.turn-1],duty:n.dutyRecords.at(-1).priority,actions:logs,npc:npcLogs,event:n.pending?{id:n.pending.id,text:n.pending.title+"："+n.pending.text,response:null}:null,kind:"GAME_FICTION"});
+    n.chronicle.push({turn:n.turn,season:SEASONS[(n.turn-1)%4],duty:n.dutyRecords.at(-1).priority,actions:logs,npc:npcLogs,event:n.pending?{id:n.pending.id,text:n.pending.title+"："+n.pending.text,response:null}:null,kind:"GAME_FICTION"});
     return n;
   }
   function respond(s,choice,expectedTurn){
@@ -147,7 +165,13 @@ function createEngine(){
     if(!s.pending.choices.some(x=>x[0]===choice))fail("返答が不正です");
     const n=clone(s),p=n.pending,r=ROUTES[n.route];let result=p.choices.find(x=>x[0]===choice)[1];
     if(p.id==="F01"&&choice==="accept"){if(!n.invited.includes(r.patron))n.invited.push(r.patron);trust(n,"player",r.patron);}
-    if(p.id==="F02"&&choice==="help"){if(n.fatigue>=5)fail("疲労が高いため事情を話してください");trust(n,"player",r.colleague[0]);change(n,"fatigue",1);}
+    if(p.id==="F02"){
+      const target=r.colleague[0];
+      if(choice==="help"){if(n.fatigue>=5)fail("疲労が高いため十分な手伝いは難しい");trust(n,"player",target);change(n,"fatigue",1);}
+      if(choice==="strain"){if(n.fatigue>=6)fail("これ以上無理をすることはできません");trust(n,"player",target);change(n,"fatigue",2);result+="（疲労が増えた）";}
+      if(choice==="partial"){change(n,"fatigue",1);edge(n,"player",target).obligation=cap(edge(n,"player",target).obligation+1,3);result+="（短時間の協力）";}
+      if(choice==="promise"){if(n.turn>=MAX_TURNS)fail("最終季節のため次の約束はできません");if(n.owedHelp.some(x=>x.target===target))fail("すでに同じ相手との約束があります");n.owedHelp.push({target,due:n.turn+1});result+="（翌季の予定に登録）";}
+    }
     if(p.id==="F03"&&choice==="seek"){n.serviceActive=true;result+="（架空の奉仕先で再開）";}else if(p.id==="F03"){change(n,"fatigue",-1);}
     if(p.id==="F04"){
       const applying=choice==="apply";
@@ -177,14 +201,16 @@ function createEngine(){
   }
   function validate(raw){
     const s=typeof raw==="string"?JSON.parse(raw):clone(raw);
+    if(s&&s.version===VERSION){if(s.limit===undefined)s.limit=4;if(s.goal===undefined)s.goal=null;if(s.owedHelp===undefined)s.owedHelp=[];if(s.pending?.id==="F02"&&JSON.stringify(s.pending.choices)===JSON.stringify([["help","手を貸す"],["decline","事情を話して断る"]])&&s.pending.text==="同僚から手伝いを頼まれた。"){Object.assign(s.pending,eventOptions("F02"));}}
     const isInt=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
-    if(!s||s.version!==VERSION||s.mode!==MODE||!Object.hasOwn(ROUTES,s.route)||!isInt(s.turn,0,4)||!isInt(s.seed,0,4294967295)||!isInt(s.rng,0,4294967295))fail("対応しないセーブです");
+    if(!s||s.version!==VERSION||s.mode!==MODE||!Object.hasOwn(ROUTES,s.route)||!isInt(s.turn,0,MAX_TURNS)||![4,8,12,16,20].includes(s.limit)||s.turn>s.limit||!isInt(s.seed,0,4294967295)||!isInt(s.rng,0,4294967295))fail("対応しないセーブです");
     if(!s.player||s.player.id!=="player"||s.player.name!==ROUTES[s.route].name||s.player.role!==ROUTES[s.route].role||s.player.alive!==true||!isInt(s.fatigue,0,6)||!isInt(s.householdFunds,0,Number.MAX_SAFE_INTEGER)||!["writing","etiquette","learning"].every(k=>isInt(s[k],0,5)))fail("人物・資源が不正です");
     if(s.rank!==null||!Array.isArray(s.officeAssignments)||s.officeAssignments.length||!Array.isArray(s.authorityGrants)||s.authorityGrants.length)fail("史実権限を読み込めません");
     if(!Array.isArray(s.npc)||s.npc.length!==6||!NPCS.every(([id,name,role,focus],i)=>{const n=s.npc[i];return n&&n.id===id&&n.name===name&&n.role===role&&n.focus===focus&&n.alive===true&&isInt(n.fatigue,0,6)&&isInt(n.writing,0,5)&&isInt(n.householdFunds,0,Number.MAX_SAFE_INTEGER)&&typeof n.last==="string";}))fail("NPCデータが不正です");
     const ids=["player",...NPCS.map(n=>n[0])];for(const a of ids)for(const b of ids)if(a!==b&&!["trust","obligation","rivalry"].every(k=>isInt(edge(s,a,b)?.[k],0,3)))fail("関係データが不正です");
-    if(!Array.isArray(s.chronicle)||s.chronicle.length!==s.turn||!s.chronicle.every((x,i)=>x.turn===i+1&&x.kind==="GAME_FICTION"&&x.season===SEASONS[i]&&Array.isArray(x.actions)&&x.actions.every(y=>typeof y==="string")&&Array.isArray(x.npc)&&x.npc.every(y=>typeof y==="string")&&typeof x.duty==="string"&&(x.event===null||(eventOptions(x.event.id)&&typeof x.event.text==="string"&&(x.event.response===null||typeof x.event.response==="string")))))fail("来歴が不正です");
+    if(!Array.isArray(s.chronicle)||s.chronicle.length!==s.turn||!s.chronicle.every((x,i)=>x.turn===i+1&&x.kind==="GAME_FICTION"&&x.season===SEASONS[i%4]&&Array.isArray(x.actions)&&x.actions.every(y=>typeof y==="string")&&Array.isArray(x.npc)&&x.npc.every(y=>typeof y==="string")&&typeof x.duty==="string"&&(x.event===null||(eventOptions(x.event.id)&&typeof x.event.text==="string"&&(x.event.response===null||typeof x.event.response==="string")))))fail("来歴が不正です");
     if(!Array.isArray(s.dutyRecords)||s.dutyRecords.length!==s.turn||!Array.isArray(s.appointmentApplications)||!Array.isArray(s.fictionRoles)||!Array.isArray(s.invited)||s.invited.some(x=>!ids.includes(x))||typeof s.serviceActive!=="boolean")fail("履歴が不正です");
+    if((s.goal!==null&&!Object.hasOwn(GOALS,s.goal))||!Array.isArray(s.owedHelp)||s.owedHelp.some(x=>!ROUTES[s.route].colleague.includes(x.target)||!isInt(x.due,s.turn+1,MAX_TURNS)))fail("生き方・約束が不正です");
     if(![null,"player","clerk","messenger"].includes(s.fictionSlotOwner)||s.fictionRoles.length!==(s.fictionSlotOwner==="player"?1:0)||s.fictionRoles.some(x=>x!=="架空の補助職"))fail("架空の役割が不正です");
     if(s.pending!==null){const p=s.pending,expected=eventOptions(p.id);if(!expected||p.turn!==s.turn||s.turn===0||s.chronicle.at(-1)?.event?.id!==p.id||s.chronicle.at(-1).event.response!==null||JSON.stringify(p.choices)!==JSON.stringify(expected.choices)||p.title!==expected.title||p.text!==expected.text||p.kind!=="GAME_FICTION"||(p.capacity!==null&&p.capacity!==1))fail("出来事が不正です");}
     else if(s.chronicle.some(x=>x.event&&x.event.response===null))fail("未解決の出来事があります");
@@ -192,7 +218,7 @@ function createEngine(){
   }
   function load(storage,key){const raw=storage.getItem(key);if(raw===null)return {state:null,error:null};try{return {state:validate(raw),error:null};}catch(e){return {state:null,error:"セーブを読めません："+e.message};}}
   function reset(storage,key,confirmed){if(confirmed)storage.removeItem(key);return !!confirmed;}
-  return {VERSION,MODE,SEASONS,ROUTES,ACTIONS,create,contact,duties,check,preview,advance,respond,validate,load,reset,resolveSlots,edge};
+  return {VERSION,MODE,SEASONS,MAX_TURNS,GOALS,ROUTES,ACTIONS,create,contact,duties,conditions,check,preview,advance,respond,validate,load,reset,resolveSlots,edge,setGoal,goalProgress,continueLife};
 }
 const HeianEngine=createEngine();
 if(typeof module!=="undefined"&&module.exports)module.exports=HeianEngine;
