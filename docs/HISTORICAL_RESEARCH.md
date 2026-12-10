@@ -71,3 +71,8 @@
 - [制度カタログ11組織](history/INSTITUTION_CATALOG.md)、[制度出典25件](history/H2_SOURCES.md)、[出自別キャリア・職務案](history/CAREER_AND_DUTY_MODEL.md)。
 - 制度一般の公開解説を整理。長保2年固有の職員・員数・位階・任官要件は未確定。H1の原典照合・採用状態を変更しない。
 - [H2-1 CHECKPOINT](checkpoints/H21_INSTITUTIONS_20261210.md)。次はH2-2個別職務と最小役割セットの検討。
+
+## H2-2 個別職務・試作ルール（2026-12-10 JST）
+- [個別職務と史料アクセス表](history/ROLE_RESEARCH_H22.md)：7役割・13資料。補任の収録年・書誌・公開解説・抄録と本文未取得を分離。平安時代補任及び女人綜覧、官史補任、外記補任、蔵人補任の長保2年記事は未照合。
+- [G1最小ゲームルール](G1_RULES.md)：史実採用と完全に分離した架空の1年試作。数字・条件は仮説、未実装。史実採用0件を維持。
+- [H2-2 CHECKPOINT](checkpoints/H22_PLAYABLE_RULES_20261210.md)。原典調査は独立継続し、試作は明示的な実装指示後に進める。
