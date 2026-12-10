@@ -11,3 +11,5 @@
 @media(max-width:650px){.grid>aside .panel:nth-child(4){grid-column:1/-1}}.person-info .bond-tag{display:table;margin:.25rem 0}.event-choice .note{overflow-wrap:anywhere}
 
 .career-ladder{display:grid;gap:.45rem}.career-step{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.45rem;border:1px solid var(--line);padding:.5rem;border-radius:8px}.career-step.active{background:#e9e1cb;border-color:#a48c5e}.career-num{background:#e5dbca;border-radius:50%;font-size:.72rem;width:23px;height:23px;display:grid;place-items:center}.career-step strong{font-size:.85rem;overflow-wrap:anywhere}.career-step .note{font-size:.68rem}@media(max-width:650px){.grid>aside .panel:nth-child(5){grid-column:1/-1}}
+
+.world-news{display:grid;gap:.5rem;margin:.6rem 0}.world-news h4{margin:.2rem 0;color:#79674c}.news-item{display:flex;align-items:flex-start;gap:.5rem;padding:.45rem;border:1px solid var(--line);border-radius:8px;background:#f5efe2}.news-item .portrait{width:36px;height:36px}.person-info details{font-size:.78rem}.person-info details summary{min-height:36px}.grid>aside .panel:last-child{grid-column:1/-1}
