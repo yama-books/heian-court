@@ -31,7 +31,8 @@ function createEngine(){
     A22:{name:"家の帳簿を手伝う",desc:"文書技能 +1、疲労 +1"},
     A23:{name:"縁談の紹介を頼む",desc:"新しい人物と出会う機会。結婚を約束するものではない"},
     A24:{name:"文を交わす",desc:"相手との交流 +1。相手の希望も大切にする"},
-    A25:{name:"家族と過ごす",desc:"家族の時間 +1、疲労 −1"}
+    A25:{name:"家族と過ごす",desc:"家族の時間 +1、疲労 −1"},
+    A26:{name:"縁談を終える",desc:"婚姻を望まないことを伝え、交流を区切る"}
   };
   const PERSONAS={
     patron:{temper:"慎重で風雅",wish:"若い人の成長を見守りたい",age:45},
@@ -105,6 +106,7 @@ function createEngine(){
     if(id==="A22")add(s.route==="K03"&&r.funds,"地方官家の家政を担当する","地方官家の経路で可能","role");
     if(id==="A23"){add(s.turn>=1&&s.turn+3<=MAX_TURNS,"交流できる期間が残っている","まず一季を終えるか、残り期間を確認する","time");add(!s.familyLife.partner,"現在は縁談・婚姻の相手がいない","今の関係を大切にする","family");add(familyCandidates(s).length>0,"紹介可能な人物がいる","今回は他の生き方を選べます","family");}
     if(id==="A24")add(s.familyLife.partner?.stage==="courtship","交流中の相手がいる","紹介を頼む","family");
+    if(id==="A26")add(s.familyLife.partner?.stage==="courtship","交流中の相手がいる","現在は必要ありません","family");
     if(id==="A25")add(s.familyLife.partner?.stage==="married"||!!s.familyLife.child,"家族がいる","現在は他の行動を選べます","family");
     return out;
   }
@@ -130,6 +132,7 @@ function createEngine(){
       case "A23":break;
       case "A24":s.familyLife.partner.exchanges++;break;
       case "A25":s.familyLife.shared++;change(s,"fatigue",-1);break;
+      case "A26":s.familyLife.ended.push(s.familyLife.partner.id);s.familyLife.partner=null;break;
     }
     if(recipient&&["A13","A14","A19","A20"].includes(id)){if(id!=="A13"||s.writing>=2){trust(s,recipient,"player");remember(s,recipient,id,"交流を重ねた");s.memories.at(-1).turn=s.turn+1;}}
     used.push(id+":"+(t||""));logs.push(ACTIONS[id].name+(t?"："+s.npc.find(n=>n.id===t).name:"")+(id==="A17"?"（推薦依頼を記録。任官ではない）":"")+(id==="A13"&&s.writing<2?"（練習の記録）":""));
