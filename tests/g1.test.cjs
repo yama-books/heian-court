@@ -20,6 +20,11 @@ function runTests(E){
  Q15(){throws(()=>E.create("K01",1,"historical"));let s=E.create("K01");s.mode="historical";throws(()=>E.validate(s));},
  Q16(){for(const r of Object.keys(E.ROUTES)){let s=E.create(r);for(let i=0;i<4;i++)s=go(s,[action("A18")]);eq(s.chronicle.length,4);eq(s.officeAssignments,[]);throws(()=>go(s));}},
  Q17(){let s=go(E.create("K03",33),[],0,{events:false}),r=E.validate(JSON.stringify(s));eq(r,s);eq(go(r,[],0,{}),go(s,[],0,{}));},
+ Q19(){let s=E.create("K01");let p=E.preview(s,1,[]);let c=E.conditions(p.state,action("A17"),[],0);assert(c.some(x=>!x.ok&&x.code==="slots"));assert(c.some(x=>!x.ok&&x.code==="trust"));assert(c.some(x=>!x.ok&&x.code==="skill"));},
+ Q20(){let s=E.create("K01");s.fatigue=4;s=go(s,[],0,{npc:false,event:"F02"});eq(s.fatigue,5);throws(()=>E.respond(s,"help",1));let n=E.respond(s,"strain",1);eq(n.fatigue,6);eq(n.pending,null);let p=E.respond(s,"promise",1);eq(p.owedHelp.length,1);p=go(p,[action("A18")]);eq(p.owedHelp.length,0);assert(p.chronicle.at(-1).actions.some(x=>x.includes("約束を果たした")));},
+ Q21(){let s=E.create("K02");s=E.setGoal(s,"culture");for(let i=0;i<4;i++)s=go(s,[action("A18")]);let n=E.continueLife(s);eq(n.turn,4);eq(n.limit,8);eq(n.goal,"culture");n=go(n,[action("A18")]);eq(n.chronicle.at(-1).season,"春");eq(E.validate(n),n);assert(E.goalProgress(n).met);},
+ Q22(){let s=go(E.create("K01"),[],0,{npc:false,event:"F02"});delete s.limit;delete s.goal;delete s.owedHelp;s.pending.text="同僚から手伝いを頼まれた。";s.pending.choices=[["help","手を貸す"],["decline","事情を話して断る"]];let n=E.validate(s);eq(n.limit,4);eq(n.pending.choices.length,5);eq(E.respond(n,"partial",1).pending,null);},
+ Q23(){let s=E.create("K03");for(let i=0;i<20;i++){if(s.turn===s.limit)s=E.continueLife(s);s=go(s,[action("A18")]);}eq(s.turn,20);eq(E.validate(s),s);throws(()=>E.continueLife(s));},
  Q18(){let raw="{broken",storage={getItem:()=>raw,removeItem:()=>{raw=null}};assert(E.load(storage,"k").error);eq(E.reset(storage,"k",false),false);eq(raw,"{broken");let s=E.create("K01");s.version=99;throws(()=>E.validate(s));assert(E.reset(storage,"k",true));eq(raw,null);}
  }; const results=[];for(const [id,f] of Object.entries(tests)){try{f();results.push({id,pass:true})}catch(e){results.push({id,pass:false,error:e.message})}}return results;
 }
