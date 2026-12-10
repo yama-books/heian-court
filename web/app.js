@@ -89,18 +89,18 @@ function boot(E,document,window){
  function people(s){
    const p=panel("宮廷の人々"),d=el("div",null,"people");
    for(const n of s.npc){const a=E.edge(s,"player",n.id),known=E.contact(s,n.id),v=el("div",null,"person"),info=el("div",null,"person-info");
-   add(info,el("strong",n.name),el("span",n.role+"・"+E.age(s,n.id)+"歳","note"));
-   if(known){const persona=E.PERSONAS[n.id],b=E.bond(s,n.id);add(info,el("span",persona.temper,"persona"),el("span","願い："+persona.wish,"note"),meter("こちらからの信頼",b.toward,3,"trust"),meter("相手からの信頼",b.from,3,"trust"));if(b.mutual)info.append(el("span","深い縁","bond-tag"));if(a.obligation)info.append(el("span","義理 "+a.obligation+" / 3","note"));
+   add(info,el("strong",n.name),el("span",(known?E.npcStatus(s,n.id).title:n.role)+"・"+E.age(s,n.id)+"歳","note"));
+   if(known){const persona=E.PERSONAS[n.id],b=E.bond(s,n.id);add(info,el("span",persona.temper,"persona"),el("span","願い："+persona.wish,"note"),meter("こちらからの信頼",b.toward,3,"trust"),meter("相手からの信頼",b.from,3,"trust"));const life=E.npcStatus(s,n.id);info.append(meter(life.goal,Math.min(life.progress,life.target),life.target,"goal"));if(life.partner)info.append(el("span","配偶者："+life.partner.name,"note"));if(life.history.length){const past=el("details");past.append(el("summary","この人物の足跡（"+life.history.length+"件）"));for(const h of life.history.slice().reverse())past.append(el("p",(Math.floor((h.turn-1)/4)+1)+"年目・"+E.SEASONS[(h.turn-1)%4]+"："+h.detail,"note"));info.append(past);}if(b.mutual)info.append(el("span","深い縁","bond-tag"));if(a.obligation)info.append(el("span","義理 "+a.obligation+" / 3","note"));
      const recent=s.memories.filter(x=>x.person===n.id).slice(-2).reverse();for(const m of recent)info.append(el("span",(Math.floor((Math.max(1,m.turn)-1)/4)+1)+"年目 "+E.SEASONS[(Math.max(1,m.turn)-1)%4]+"："+m.detail,"note"));
    }else info.append(el("span","まだ接触できない","note"));
    add(v,portrait(n.id),info);d.append(v);}
-   const details=el("details");details.append(el("summary","人物一覧・信頼関係"));details.append(d);p.append(details);return p;
+   const news=E.npcNews(s);if(news.length){const feed=el("div",null,"world-news");feed.append(el("h4","近ごろの消息"));for(const h of news.slice(0,3)){const item=el("div",null,"news-item"),words=el("div",null,"person-info");add(words,el("strong",h.name),el("span",h.detail,"note"),el("span",(Math.floor((h.turn-1)/4)+1)+"年目・"+E.SEASONS[(h.turn-1)%4],"note"));add(item,portrait(h.person),words);feed.append(item);}p.append(feed);}const details=el("details");details.append(el("summary","人物一覧・信頼関係"));details.append(d);p.append(details);return p;
  }
  function eventPanel(s){
    const p=panel("季節の出来事"),ev=s.pending,r=E.ROUTES[s.route];
-   const actor=ev.id==="F02"?r.colleague[0]:["F01","F04","F07","F14","F15"].includes(ev.id)?r.patron:ev.id==="F03"?"lady":["F05","F08"].includes(ev.id)?"family":ev.id==="F09"?ev.person:["F10","F13"].includes(ev.id)?"family":"messenger";
+   const actor=ev.id==="F02"?r.colleague[0]:["F01","F04","F07","F14","F15"].includes(ev.id)?r.patron:ev.id==="F03"?"lady":["F05","F08"].includes(ev.id)?"family":["F09","F16"].includes(ev.id)?ev.person:["F10","F13"].includes(ev.id)?"family":"messenger";
    const fam=E.familyStatus(s),n=["F11","F12"].includes(ev.id)?fam.partner:s.npc.find(x=>x.id===actor),hero=el("div",null,"event-hero"),info=el("div");add(info,el("span",n?.name||"宮廷の消息","note"),el("h2",ev.title),el("p",ev.text));add(hero,portrait(["F11","F12"].includes(ev.id)?"partner":actor,"large"),info);p.append(hero);
-   p.append(meter("現在の疲労",s.fatigue,6,s.fatigue>=5?"tired":""));
+   if(ev.id==="F16"){const h=E.npcNews(s).find(x=>x.turn===s.turn&&x.person===ev.person&&x.kind===ev.newsKind);if(h)paragraph(p,h.name+"："+h.detail,"persona");}p.append(meter("現在の疲労",s.fatigue,6,s.fatigue>=5?"tired":""));
    for(const [id,label] of ev.choices){
      let reason="",effect="";
      if(ev.id==="F02"){
@@ -126,6 +126,7 @@ function boot(E,document,window){
      if(ev.id==="F12")effect=id==="together"?"家族の時間 +1 ／ 疲労 −1":id==="rest"?"疲労 −2":"文書 +1";
      if(ev.id==="F13"&&id==="welcome"){effect="幼い子の養育を担う ／ 家の資源 −2";if(s.householdFunds<2)reason="家の資源が2必要です";}
      if(ev.id==="F14"&&id==="apply"){const c=E.careerStatus(s,s.turn);effect=c.next+"への選考：あなた "+c.merit+" ／ "+c.rival+" "+c.rivalMerit+"（同点は抽選）";if(!c.eligible)reason=c.requirements.filter(x=>!x.ok).map(x=>x.reason).join("、");}
+     if(ev.id==="F16"){effect=id==="celebrate"?"互いの信頼 +1 ／ 疲労なし":id==="visit"?"互いの信頼 +1 ／ 疲労 +1":"来歴に消息を残す";if(id==="visit"&&s.fatigue>=5)reason="疲労5以上：文で祝うことができます";}
      if(ev.id==="F15")effect=id==="delegate"?"疲労 −2、現在の役割を維持":id==="stepback"?"役割を一段譲る、疲労 −1。技能・家族は維持":"疲労 +1。療養が三季連続すると役割を一段譲る";
      const b=button("",()=>transact(()=>E.respond(state,id,s.turn)),"event-choice wide",!!reason);
      add(b,el("strong",displayLabel),el("span",reason||effect||"この返答を来歴に残す",reason?"lock-reason":"note"));p.append(b);
