@@ -28,6 +28,7 @@ const server = http.createServer((req,res)=>{
         assert(await page.locator('.portrait').count()>=7);
         assert(await page.locator('.ability svg').count());
         assert(await page.getByRole('heading',{name:'人生の足跡'}).count());
+        assert(await page.getByRole('heading',{name:'務めと進路'}).count());
         await page.getByText('人物一覧・信頼関係',{exact:true}).click();
         assert(await page.getByText('相手からの信頼',{exact:true}).first().isVisible());
         await page.getByRole('button',{name:/文書を学ぶ/}).click();
@@ -88,6 +89,21 @@ const server = http.createServer((req,res)=>{
     const married=await familyPage.evaluate(()=>JSON.parse(localStorage.getItem('heian-court.g1.v1')));
     assert.equal(married.familyLife.partner.stage,'married');assert.equal(married.rank,null);
     await familyContext.close();console.log('PASS browser voluntary family flow and reload');
+    // Review from a deterministic completed first year; confirm actual action and result UI.
+    let career=E.create('K01',9);
+    for(let i=0;i<4;i++)career=E.advance(career,{turn:i,duty:0,actions:[{id:'A18'}]},{npc:false,events:false});
+    career=E.continueLife(career);
+    const careerContext=await browser.newContext({viewport:{width:390,height:844}}),careerPage=await careerContext.newPage();
+    await careerPage.goto(url);await careerPage.evaluate(s=>localStorage.setItem('heian-court.g1.v1',JSON.stringify(s)),career);await careerPage.reload();
+    await careerPage.locator('.action-card .choice').filter({hasText:'推薦を願う'}).click();
+    await careerPage.locator('.action-card .choice').filter({hasText:'次の役割の選考を願う'}).click();
+    await careerPage.getByRole('button',{name:'今季を終える'}).click();
+    await careerPage.getByRole('button',{name:/選考を受ける/}).click();
+    await careerPage.reload();
+    const updated=await careerPage.evaluate(()=>JSON.parse(localStorage.getItem('heian-court.g1.v1')));
+    assert.equal(updated.career.level,1);assert.equal(updated.rank,null);
+    assert(await careerPage.locator('.career-step.active').getByText('文書取りまとめ役',{exact:true}).isVisible());
+    await careerContext.close();console.log('PASS browser career review and reload');
     const context=await browser.newContext();const page=await context.newPage();
     await page.goto(url);await page.evaluate(()=>localStorage.setItem('heian-court.g1.v1','{broken'));await page.reload();
     await page.getByRole('heading',{name:'保存データを保護しています'}).waitFor();
