@@ -15,7 +15,7 @@ function runTests(E){
  Q10(){let s=E.create("K01");s.fatigue=6;throws(()=>go(s,[action("A11")]));let n=go(s,[action("A18")]);assert(n.fatigue>=0&&n.fatigue<5);},
  Q11(){let s=go(E.create("K01"));throws(()=>E.advance(s,{turn:0,duty:0,actions:[]}));eq(s.chronicle.length,1);},
  Q12(){let a=E.create("random",555),b=E.create("random",555);eq(go(a,[],0,{}),go(b,[],0,{}));},
- Q13(){eq(E.resolveSlots(["clerk","messenger","clerk"],1).winners,["clerk"]);let s=go(E.create("K01"),[],0,{npc:false,event:"F04"});s=E.respond(s,"apply",1);eq(s.appointmentApplications.at(-1).winners.length,1);eq(s.fictionRoles.length,0);},
+ Q13(){eq(E.resolveSlots(["clerk","messenger","clerk"],1).winners,["clerk"]);const winners=new Set();for(let seed=0;seed<40;seed++){let s=go(E.create("K01",seed),[],0,{npc:false,event:"F04"});s=E.respond(s,"apply",1);eq(s.appointmentApplications.at(-1).winners.length,1);eq(s.fictionSlotOwner,s.appointmentApplications.at(-1).winners[0]);eq(s.fictionRoles.length,s.fictionSlotOwner==="player"?1:0);winners.add(s.fictionSlotOwner);throws(()=>go(s,[],0,{npc:false,event:"F04"}));}assert(winners.has("player")&&[...winners].some(x=>x!=="player"),"multiple outcomes");},
  Q14(){let s=E.create("K01",12),v=JSON.stringify(s.npc);s=go(s,[action("A18")],0,{events:false});assert(JSON.stringify(s.npc)!==v);assert(s.chronicle[0].npc.length>0);},
  Q15(){throws(()=>E.create("K01",1,"historical"));let s=E.create("K01");s.mode="historical";throws(()=>E.validate(s));},
  Q16(){for(const r of Object.keys(E.ROUTES)){let s=E.create(r);for(let i=0;i<4;i++)s=go(s,[action("A18")]);eq(s.chronicle.length,4);eq(s.officeAssignments,[]);throws(()=>go(s));}},
