@@ -28,7 +28,11 @@ function createEngine(){
     A19:{name:"同僚を助ける",desc:"信頼 +1、疲労 +1",target:true},
     A20:{name:"家族に消息を送る",desc:"信頼 +1、家の資源 −1"},
     A21:{name:"奉仕の準備を手伝う",desc:"礼法 +1、疲労 +1"},
-    A22:{name:"家の帳簿を手伝う",desc:"文書技能 +1、疲労 +1"}
+    A22:{name:"家の帳簿を手伝う",desc:"文書技能 +1、疲労 +1"},
+    A23:{name:"縁談の紹介を頼む",desc:"新しい人物と出会う機会。結婚を約束するものではない"},
+    A24:{name:"文を交わす",desc:"相手との交流 +1。相手の希望も大切にする"},
+    A25:{name:"家族と過ごす",desc:"家族の時間 +1、疲労 −1"},
+    A26:{name:"縁談を終える",desc:"婚姻を望まないことを伝え、交流を区切る"}
   };
   const PERSONAS={
     patron:{temper:"慎重で風雅",wish:"若い人の成長を見守りたい",age:45},
@@ -38,6 +42,17 @@ function createEngine(){
     family:{temper:"堅実で家族思い",wish:"家の暮らしを安定させたい",age:42},
     messenger:{temper:"人なつこい",wish:"各地の人と縁を結びたい",age:26}
   };
+  // All candidates are fictional unrelated adults outside the existing service/kin network.
+  const PARTNERS={
+    K01:[{id:"asagi",name:"浅葱",age:19,temper:"歌と四季を愛する",wish:"文芸を大切にした暮らし",skill:"writing"},{id:"shirabe",name:"調",age:21,temper:"穏やかで学び好き",wish:"互いの学びを支える暮らし",skill:"learning"}],
+    K02:[{id:"harumichi",name:"春道",age:22,temper:"実直で静か",wish:"互いの務めを尊重する暮らし",skill:"etiquette"},{id:"akifusa",name:"秋房",age:24,temper:"書物を好む",wish:"学びのある暮らし",skill:"learning"}],
+    K03:[{id:"wakana",name:"若菜",age:20,temper:"堅実で明るい",wish:"家と仕事を支え合う暮らし",skill:"writing"},{id:"kohaku",name:"琥珀",age:21,temper:"礼を重んじる",wish:"人との縁を大切にする暮らし",skill:"etiquette"}]
+  };
+  const blankFamily=()=>({partner:null,ended:[],child:null,shared:0});
+  const familyCandidates=s=>PARTNERS[s.route].filter(x=>!s.familyLife.ended.includes(x.id));
+  const partnerProfile=s=>PARTNERS[s.route].find(x=>x.id===s.familyLife.partner?.id)||null;
+  const partnerReady=s=>{const p=s.familyLife.partner,c=partnerProfile(s);return !!(p&&c&&p.stage==="courtship"&&p.exchanges>=2&&s.turn-p.met>=2&&s[c.skill]>=2&&s.turn-p.lastOffer>=2);};
+  function familyStatus(s){const p=s.familyLife.partner,c=partnerProfile(s);return {partner:c?{...c,age:c.age+Math.floor(s.turn/4),stage:p.stage,exchanges:p.exchanges,met:p.met,married:p.married,ready:partnerReady(s)}:null,child:s.familyLife.child?{...s.familyLife.child,age:3+Math.floor((s.turn-s.familyLife.child.joined)/4)}:null,shared:s.familyLife.shared,candidates:familyCandidates(s)};}
   const clone=x=>JSON.parse(JSON.stringify(x));
   function age(s,id="player"){return (id==="player"?18:PERSONAS[id].age)+Math.floor(s.turn/4);}
   function bond(s,id){const a=edge(s,"player",id),b=edge(s,id,"player");return {toward:a.trust,from:b.trust,mutual:a.trust>=2&&b.trust>=2};}
@@ -57,7 +72,7 @@ function createEngine(){
   function create(route,seed=1,mode=MODE){
     if(mode!==MODE)fail("史実確定モードは未解放です。");
     if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)fail("シードが不正です。");
-    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,limit:4,goal:null,owedHelp:[],memories:[],milestones:[],projects:[],route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],fictionSlotOwner:null,appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
+    const s={version:VERSION,mode,seed,rng:seed>>>0,turn:0,limit:4,goal:null,owedHelp:[],memories:[],milestones:[],projects:[],familyLife:blankFamily(),route:null,player:null,fatigue:1,householdFunds:4,writing:1,etiquette:1,learning:1,rank:null,officeAssignments:[],authorityGrants:[],fictionRoles:[],fictionSlotOwner:null,appointmentApplications:[],dutyRecords:[],chronicle:[],npc:[],relations:{},serviceActive:true,pending:null,invited:[]};
     if(route==="random")route=Object.keys(ROUTES)[Math.floor(rng(s)*3)];
     if(!Object.hasOwn(ROUTES,route))fail("出自を選んでください。");
     const r=ROUTES[route];s.route=route;s.player={id:"player",name:r.name,role:r.role,alive:true};
@@ -89,6 +104,10 @@ function createEngine(){
     if(id==="A20"){add(r.family.some(x=>contact(s,x)),"家族との連絡経路","家族との接触が必要","contact");add(s.householdFunds>=1,"家の資源 "+s.householdFunds+" / 1","資源を確保する","funds");}
     if(id==="A21")add(s.route==="K02"&&s.serviceActive,"女房として有効な奉仕先がある","女房奉仕の経路で奉仕を再開する","role");
     if(id==="A22")add(s.route==="K03"&&r.funds,"地方官家の家政を担当する","地方官家の経路で可能","role");
+    if(id==="A23"){add(s.turn>=1&&s.turn+3<=MAX_TURNS,"交流できる期間が残っている","まず一季を終えるか、残り期間を確認する","time");add(!s.familyLife.partner,"現在は縁談・婚姻の相手がいない","今の関係を大切にする","family");add(familyCandidates(s).length>0,"紹介可能な人物がいる","今回は他の生き方を選べます","family");}
+    if(id==="A24")add(s.familyLife.partner?.stage==="courtship","交流中の相手がいる","紹介を頼む","family");
+    if(id==="A26")add(s.familyLife.partner?.stage==="courtship","交流中の相手がいる","現在は必要ありません","family");
+    if(id==="A25")add(s.familyLife.partner?.stage==="married"||!!s.familyLife.child,"家族がいる","現在は他の行動を選べます","family");
     return out;
   }
   function check(s,a,used=[]){const bad=conditions(s,a,used).find(x=>!x.ok);return bad?bad.reason+"："+bad.hint:null;}
@@ -110,6 +129,10 @@ function createEngine(){
       case "A20":trust(s,"player",r.family[0]);change(s,"householdFunds",-1);break;
       case "A21":change(s,"etiquette",1);change(s,"fatigue",1);break;
       case "A22":change(s,"writing",1);change(s,"fatigue",1);break;
+      case "A23":break;
+      case "A24":s.familyLife.partner.exchanges++;break;
+      case "A25":s.familyLife.shared++;change(s,"fatigue",-1);break;
+      case "A26":s.familyLife.ended.push(s.familyLife.partner.id);s.familyLife.partner=null;break;
     }
     if(recipient&&["A13","A14","A19","A20"].includes(id)){if(id!=="A13"||s.writing>=2){trust(s,recipient,"player");remember(s,recipient,id,"交流を重ねた");s.memories.at(-1).turn=s.turn+1;}}
     used.push(id+":"+(t||""));logs.push(ACTIONS[id].name+(t?"："+s.npc.find(n=>n.id===t).name:"")+(id==="A17"?"（推薦依頼を記録。任官ではない）":"")+(id==="A13"&&s.writing<2?"（練習の記録）":""));
@@ -157,10 +180,14 @@ function createEngine(){
       F06:{title:"宮中の風聞",text:"使者が『邸で新しい文芸の集まりがあるらしい』と伝えた。真偽不明。",choices:[["note","風聞として記録する"]]},
       F07:{title:"歌の集い",text:"後見者から歌の集いへの誘いが届いた。これまでの交流が実を結びつつある。",choices:[["join","自分の歌を披露する"],["listen","聞き役として参加する"],["decline","今回は見送る"]]},
       F08:{title:"家の新しい計画",text:"家の者が、次の年に向けて暮らしを立て直す相談を持ちかけた。",choices:[["invest","資源2を使い家の計画を始める"],["advice","知恵を貸す"],["decline","今は見送る"]]},
-      F09:{title:"親しい人からの文",text:"これまでの縁を大切にしたいという消息が届いた。",choices:[["reply","心をこめて返事を書く"],["visit","訪ねて語り合う"],["decline","返事を後にする"]]}
+      F09:{title:"親しい人からの文",text:"これまでの縁を大切にしたいという消息が届いた。",choices:[["reply","心をこめて返事を書く"],["visit","訪ねて語り合う"],["decline","返事を後にする"]]},
+      F10:{title:"新しい縁",text:"家の者が、互いに知り合う機会を設けてくれた。まだ婚姻の約束ではない。",choices:[["meet0","一人目と知り合う"],["meet1","二人目と知り合う"],["decline","今は縁談を望まない"]]},
+      F11:{title:"これからの暮らし",text:"交流を重ねた相手から、共に暮らしたいという意思が伝えられた。あなたはどう考えますか。",choices:[["marry","互いの意思で婚姻する"],["wait","まだ考える時間がほしい"],["friends","婚姻せず友人として別の道へ"]]},
+      F12:{title:"家族の相談",text:"家族から、これからの暮らしの時間配分について相談された。",choices:[["together","一緒に過ごす時間を作る"],["work","今は務めを優先する"],["rest","ともに休息する"]]},
+      F13:{title:"子の養育について",text:"親族から、幼い子を迎え、養育を担う相談があった。これは架空世界の家族の選択であり、出産や血縁の断定ではない。",choices:[["welcome","家族で相談し養育を引き受ける"],["defer","今は引き受けない"]]}
     })[id];
   }
-  function makeEvent(s,forced){
+  function makeEvent(s,forced,requested=[]){
     const choices=["F01","F02","F05","F06"];
     if(s.route==="K02"&&s.serviceActive)choices.push("F03");
     if(s.route==="K01"&&!s.fictionSlotOwner)choices.push("F04");
@@ -168,8 +195,14 @@ function createEngine(){
     if(s.turn>=5&&bond(s,r.patron).mutual&&s.writing>=3)choices.push("F07");
     if(s.turn>=4&&s.turn+2<=MAX_TURNS&&s.householdFunds>=2&&!s.projects.some(p=>p.status==="active"))choices.push("F08");
     if(s.turn>=3&&near)choices.push("F09");
+    if(s.turn>=2&&s.turn+2<=MAX_TURNS&&!s.familyLife.partner&&familyCandidates(s).length)choices.push("F10");
+    if(partnerReady(s))choices.push("F11");
+    if(s.familyLife.partner?.stage==="married"){choices.push("F12");if(!s.familyLife.child&&s.turn>=s.familyLife.partner.married+2&&s.householdFunds>=2)choices.push("F13");}
+    // A requested introduction or a ready partner's offer takes precedence, but never forces acceptance.
+    if(forced===undefined){if(requested.includes("A23")&&choices.includes("F10"))forced="F10";else if(requested.includes("A24")&&choices.includes("F11"))forced="F11";}
+    // Introductions are opt-in: not a random event unless requested by the player.
     const last=s.chronicle.at(-1)?.event?.id;
-    const pool=choices.filter(x=>x!==last);
+    const pool=choices.filter(x=>x!==last&&x!=="F10");
     const id=forced===undefined?(rng(s)<0.15?null:pool[Math.floor(rng(s)*pool.length)]):forced;
     if(!id)return null;if(!choices.includes(id))fail("この事件は現在の立場では発生しません");
     if(id==="F03")s.serviceActive=false;
@@ -187,7 +220,7 @@ function createEngine(){
     n.turn++;
     for(const p of n.projects.filter(p=>p.status==="active"&&p.due<=n.turn)){p.status="complete";change(n,"householdFunds",3);logs.push("家の計画が実を結んだ（家の資源+3）。");}
     recordMilestones(n,logs);
-    n.pending=opts.events===false?null:makeEvent(n,opts.event);
+    n.pending=opts.events===false?null:makeEvent(n,opts.event,actions.map(a=>a.id));
     n.chronicle.push({turn:n.turn,season:SEASONS[(n.turn-1)%4],duty:n.dutyRecords.at(-1).priority,actions:logs,npc:npcLogs,event:n.pending?{id:n.pending.id,text:n.pending.title+"："+n.pending.text,response:null}:null,kind:"GAME_FICTION"});
     return n;
   }
@@ -233,12 +266,35 @@ function createEngine(){
     if(p.id==="F09"&&choice!=="decline"){if(choice==="visit"&&n.fatigue>=5)fail("疲労が高いため文で返事をすることができます");if(choice==="visit")change(n,"fatigue",1);trust(n,"player",p.person);trust(n,p.person,"player");remember(n,p.person,"letter","親しい人の文に応えた");}
     if(p.id==="F02"&&["help","strain","partial"].includes(choice)){trust(n,r.colleague[0],"player");remember(n,r.colleague[0],"help","頼みに応えた");}
     if(p.id==="F01"&&choice==="accept"){trust(n,r.patron,"player");remember(n,r.patron,"invite","招待に応じた");}
+    if(p.id==="F10"&&choice!=="decline"){
+      if(n.familyLife.partner)fail("すでに関係があります");
+      const c=familyCandidates(n)[choice==="meet0"?0:1];if(!c)fail("紹介できる人物がいません");
+      n.familyLife.partner={id:c.id,stage:"courtship",met:n.turn,exchanges:0,lastOffer:0,married:null};
+      result=c.name+"と知り合った。相手も交流を望んでいるが、婚姻は未定。";
+    }
+    if(p.id==="F11"){
+      if(!partnerReady(n))fail("相手の意思が確認できる段階ではありません");
+      const q=n.familyLife.partner,c=partnerProfile(n);q.lastOffer=n.turn;
+      if(choice==="marry"){q.stage="married";q.married=n.turn;result=c.name+"と互いの意思で婚姻した。官職・位階は変わらない。";n.milestones.push({id:"marriage",turn:n.turn,label:c.name+"との婚姻"});}
+      else if(choice==="friends"){n.familyLife.ended.push(q.id);n.familyLife.partner=null;result=c.name+"と婚姻しないことを確認した。";}
+      else result=c.name+"と、結論を急がず交流を続けることにした。";
+    }
+    if(p.id==="F12"){
+      if(n.familyLife.partner?.stage!=="married")fail("婚姻関係がありません");
+      if(choice==="together"){n.familyLife.shared++;change(n,"fatigue",-1);}
+      if(choice==="work")change(n,"writing",1);
+      if(choice==="rest")change(n,"fatigue",-2);
+    }
+    if(p.id==="F13"&&choice==="welcome"){
+      if(n.familyLife.partner?.stage!=="married"||n.familyLife.child||n.householdFunds<2||n.turn<n.familyLife.partner.married+2)fail("養育の条件を満たしていません");
+      change(n,"householdFunds",-2);n.familyLife.child={name:"若松",joined:n.turn};n.milestones.push({id:"care",turn:n.turn,label:"若松を家族に迎えた"});result="若松の養育を家族で引き受けた（資源 −2）。";
+    }
     recordMilestones(n,n.chronicle.at(-1).actions);
     n.chronicle.at(-1).event.response=result;n.pending=null;return n;
   }
   function validate(raw){
     const s=typeof raw==="string"?JSON.parse(raw):clone(raw);
-    if(s&&s.version===VERSION){if(s.limit===undefined)s.limit=4;if(s.goal===undefined)s.goal=null;if(s.owedHelp===undefined)s.owedHelp=[];if(s.memories===undefined)s.memories=[];if(s.milestones===undefined)s.milestones=[];if(s.projects===undefined)s.projects=[];if(s.pending?.id==="F02"&&JSON.stringify(s.pending.choices)===JSON.stringify([["help","手を貸す"],["decline","事情を話して断る"]])&&s.pending.text==="同僚から手伝いを頼まれた。"){Object.assign(s.pending,eventOptions("F02"));}}
+    if(s&&s.version===VERSION){if(s.limit===undefined)s.limit=4;if(s.goal===undefined)s.goal=null;if(s.owedHelp===undefined)s.owedHelp=[];if(s.memories===undefined)s.memories=[];if(s.milestones===undefined)s.milestones=[];if(s.projects===undefined)s.projects=[];if(s.familyLife===undefined)s.familyLife=blankFamily();if(s.pending?.id==="F02"&&JSON.stringify(s.pending.choices)===JSON.stringify([["help","手を貸す"],["decline","事情を話して断る"]])&&s.pending.text==="同僚から手伝いを頼まれた。"){Object.assign(s.pending,eventOptions("F02"));}}
     const isInt=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
     if(!s||s.version!==VERSION||s.mode!==MODE||!Object.hasOwn(ROUTES,s.route)||!isInt(s.turn,0,MAX_TURNS)||![4,8,12,16,20].includes(s.limit)||s.turn>s.limit||!isInt(s.seed,0,4294967295)||!isInt(s.rng,0,4294967295))fail("対応しないセーブです");
     if(!s.player||s.player.id!=="player"||s.player.name!==ROUTES[s.route].name||s.player.role!==ROUTES[s.route].role||s.player.alive!==true||!isInt(s.fatigue,0,6)||!isInt(s.householdFunds,0,Number.MAX_SAFE_INTEGER)||!["writing","etiquette","learning"].every(k=>isInt(s[k],0,5)))fail("人物・資源が不正です");
@@ -250,13 +306,18 @@ function createEngine(){
     if((s.goal!==null&&!Object.hasOwn(GOALS,s.goal))||!Array.isArray(s.owedHelp)||s.owedHelp.some(x=>!ROUTES[s.route].colleague.includes(x.target)||!isInt(x.due,s.turn+1,MAX_TURNS)))fail("生き方・約束が不正です");
     if(![null,"player","clerk","messenger"].includes(s.fictionSlotOwner)||s.fictionRoles.length!==(s.fictionSlotOwner==="player"?1:0)||s.fictionRoles.some(x=>x!=="架空の補助職"))fail("架空の役割が不正です");
     if(!Array.isArray(s.memories)||s.memories.some(x=>!ids.includes(x.person)||!isInt(x.turn,0,s.turn)||typeof x.kind!=="string"||typeof x.detail!=="string")||!Array.isArray(s.milestones)||s.milestones.some(x=>typeof x.id!=="string"||!isInt(x.turn,1,s.turn)||typeof x.label!=="string")||!Array.isArray(s.projects)||s.projects.some(x=>!isInt(x.start,1,s.turn)||x.due!==x.start+2||x.due>MAX_TURNS||!["active","complete"].includes(x.status)||(x.status==="active")!==(x.due>s.turn)))fail("人生の記録が不正です");
-    if(s.pending!==null){const p=s.pending,expected=eventOptions(p.id);if(!expected||p.turn!==s.turn||s.turn===0||s.chronicle.at(-1)?.event?.id!==p.id||s.chronicle.at(-1).event.response!==null||JSON.stringify(p.choices)!==JSON.stringify(expected.choices)||p.title!==expected.title||p.text!==expected.text||p.kind!=="GAME_FICTION"||(p.id==="F09"&&!s.npc.some(n=>n.id===p.person))||(p.capacity!==null&&p.capacity!==1))fail("出来事が不正です");}
+    const life=s.familyLife;
+    if(!life||!Array.isArray(life.ended)||new Set(life.ended).size!==life.ended.length||life.ended.some(x=>!PARTNERS[s.route].some(c=>c.id===x))||!isInt(life.shared,0,MAX_TURNS*3))fail("家族データが不正です");
+    const q=life.partner;
+    if(q!==null&&(!PARTNERS[s.route].some(c=>c.id===q.id)||life.ended.includes(q.id)||!["courtship","married"].includes(q.stage)||!isInt(q.met,1,s.turn)||!isInt(q.exchanges,0,s.turn-q.met)||!isInt(q.lastOffer,0,s.turn)||(q.lastOffer!==0&&q.lastOffer<q.met)||(q.stage==="married"?(!isInt(q.married,q.met+2,s.turn)||q.exchanges<2):q.married!==null)))fail("縁談・婚姻データが不正です");
+    if(life.child!==null&&(q?.stage!=="married"||life.child.name!=="若松"||!isInt(life.child.joined,q.married+2,s.turn)))fail("養育データが不正です");
+    if(s.pending!==null){const p=s.pending,expected=eventOptions(p.id);if(!expected||p.turn!==s.turn||s.turn===0||s.chronicle.at(-1)?.event?.id!==p.id||s.chronicle.at(-1).event.response!==null||JSON.stringify(p.choices)!==JSON.stringify(expected.choices)||p.title!==expected.title||p.text!==expected.text||p.kind!=="GAME_FICTION"||(p.id==="F10"&&(life.partner||!familyCandidates(s).length))||(p.id==="F11"&&!partnerReady(s))||(["F12","F13"].includes(p.id)&&q?.stage!=="married")||(p.id==="F09"&&!s.npc.some(n=>n.id===p.person))||(p.capacity!==null&&p.capacity!==1))fail("出来事が不正です");}
     else if(s.chronicle.some(x=>x.event&&x.event.response===null))fail("未解決の出来事があります");
     return s;
   }
   function load(storage,key){const raw=storage.getItem(key);if(raw===null)return {state:null,error:null};try{return {state:validate(raw),error:null};}catch(e){return {state:null,error:"セーブを読めません："+e.message};}}
   function reset(storage,key,confirmed){if(confirmed)storage.removeItem(key);return !!confirmed;}
-  return {VERSION,MODE,SEASONS,MAX_TURNS,GOALS,ROUTES,ACTIONS,create,contact,duties,conditions,check,preview,advance,respond,validate,load,reset,resolveSlots,edge,setGoal,goalProgress,continueLife,PERSONAS,age,bond};
+  return {VERSION,MODE,SEASONS,MAX_TURNS,GOALS,ROUTES,ACTIONS,create,contact,duties,conditions,check,preview,advance,respond,validate,load,reset,resolveSlots,edge,setGoal,goalProgress,continueLife,PERSONAS,age,bond,PARTNERS,familyStatus,partnerReady};
 }
 const HeianEngine=createEngine();
 if(typeof module!=="undefined"&&module.exports)module.exports=HeianEngine;

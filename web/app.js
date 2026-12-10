@@ -8,7 +8,7 @@ function boot(E,document,window){
  const panel=(title)=>{const p=el("section",null,"panel");if(title)p.append(el("h3",title));return p;};
  const paragraph=(p,t,cls)=>p.append(el("p",t,cls));
  const textList=(items)=>{const ul=el("ul");for(const item of items)ul.append(el("li",item));return ul;};
- const palettes={player:["#526e80","#dcb991",0],patron:["#886b87","#d9af87",1],clerk:["#799278","#e4c29f",0],lady:["#a36b80","#e8c4a1",2],companion:["#c08a70","#efcfb0",2],family:["#81764d","#d2ac86",1],messenger:["#777f93","#d9b38c",3],K01:["#526e80","#dcb991",0],K02:["#a36b80","#edc9a6",2],K03:["#81764d","#d2ac86",3]};
+ const palettes={partner:["#92768c","#e8c29b",1],child:["#a8a17c","#e7c49f",3],player:["#526e80","#dcb991",0],patron:["#886b87","#d9af87",1],clerk:["#799278","#e4c29f",0],lady:["#a36b80","#e8c4a1",2],companion:["#c08a70","#efcfb0",2],family:["#81764d","#d2ac86",1],messenger:["#777f93","#d9b38c",3],K01:["#526e80","#dcb991",0],K02:["#a36b80","#edc9a6",2],K03:["#81764d","#d2ac86",3]};
  function portrait(id,size=""){
    const [robe,skin,type]=palettes[id]||palettes.player;
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -25,7 +25,7 @@ function boot(E,document,window){
    return svg;
  }
  const skills={writing:"文書",etiquette:"礼法",learning:"学問"};
- const actionIcons={A11:"筆",A12:"礼",A13:"歌",A14:"訪",A15:"財",A16:"書",A17:"任",A18:"休",A19:"友",A20:"文",A21:"奉",A22:"帳"};
+ const actionIcons={A11:"筆",A12:"礼",A13:"歌",A14:"訪",A15:"財",A16:"書",A17:"任",A18:"休",A19:"友",A20:"文",A21:"奉",A22:"帳",A23:"縁",A24:"文",A25:"家",A26:"別"};
  function meter(label,value,max,kind=""){
    const wrap=el("div",null,"meter "+kind),line=el("div",null,"row spread"),bar=el("div",null,"meter-track"),fill=el("div",null,"meter-fill");
    add(line,el("span",label),el("strong",value+" / "+max));fill.style.width=Math.max(0,Math.min(100,value/max*100))+"%";bar.append(fill);add(wrap,line,bar);return wrap;
@@ -98,8 +98,8 @@ function boot(E,document,window){
  }
  function eventPanel(s){
    const p=panel("季節の出来事"),ev=s.pending,r=E.ROUTES[s.route];
-   const actor=ev.id==="F02"?r.colleague[0]:["F01","F04","F07"].includes(ev.id)?r.patron:ev.id==="F03"?"lady":["F05","F08"].includes(ev.id)?"family":ev.id==="F09"?ev.person:"messenger";
-   const n=s.npc.find(x=>x.id===actor),hero=el("div",null,"event-hero"),info=el("div");add(info,el("span",n?.name||"宮廷の消息","note"),el("h2",ev.title),el("p",ev.text));add(hero,portrait(actor,"large"),info);p.append(hero);
+   const actor=ev.id==="F02"?r.colleague[0]:["F01","F04","F07"].includes(ev.id)?r.patron:ev.id==="F03"?"lady":["F05","F08"].includes(ev.id)?"family":ev.id==="F09"?ev.person:["F10","F13"].includes(ev.id)?"family":"messenger";
+   const fam=E.familyStatus(s),n=["F11","F12"].includes(ev.id)?fam.partner:s.npc.find(x=>x.id===actor),hero=el("div",null,"event-hero"),info=el("div");add(info,el("span",n?.name||"宮廷の消息","note"),el("h2",ev.title),el("p",ev.text));add(hero,portrait(["F11","F12"].includes(ev.id)?"partner":actor,"large"),info);p.append(hero);
    p.append(meter("現在の疲労",s.fatigue,6,s.fatigue>=5?"tired":""));
    for(const [id,label] of ev.choices){
      let reason="",effect="";
@@ -118,8 +118,15 @@ function boot(E,document,window){
      if(ev.id==="F08"&&id==="advice")effect="家族との双方向の信頼 +1";
      if(ev.id==="F09"&&id==="reply")effect="互いの信頼 +1 ／ 疲労なし";
      if(ev.id==="F09"&&id==="visit"){effect="互いの信頼 +1 ／ 疲労 +1";if(s.fatigue>=5)reason="疲労5以上：文で返事をすることができます";}
+     let displayLabel=label;
+     if(ev.id==="F10"&&id.startsWith("meet")){const c=fam.candidates[Number(id.slice(-1))];if(c){displayLabel=c.name+"（"+(c.age+Math.floor(s.turn/4))+"歳）と知り合う";effect=c.temper+" ／ "+c.wish;}else{reason="紹介可能な人物がいません";continue;}}
+     if(ev.id==="F11"&&id==="marry")effect="家族としての暮らしが始まる。位階・職務は変わらない";
+     if(ev.id==="F11"&&id==="friends")effect="相手との婚姻は行わない。別の人生を選べる";
+     if(ev.id==="F11"&&id==="wait")effect="結論を急がず交流を続ける";
+     if(ev.id==="F12")effect=id==="together"?"家族の時間 +1 ／ 疲労 −1":id==="rest"?"疲労 −2":"文書 +1";
+     if(ev.id==="F13"&&id==="welcome"){effect="幼い子の養育を担う ／ 家の資源 −2";if(s.householdFunds<2)reason="家の資源が2必要です";}
      const b=button("",()=>transact(()=>E.respond(state,id,s.turn)),"event-choice wide",!!reason);
-     add(b,el("strong",label),el("span",reason||effect||"この返答を来歴に残す",reason?"lock-reason":"note"));p.append(b);
+     add(b,el("strong",displayLabel),el("span",reason||effect||"この返答を来歴に残す",reason?"lock-reason":"note"));p.append(b);
    }
    paragraph(p,"どの返答にも意味があります。創作の出来事です。","small");return p;
  }
@@ -134,7 +141,7 @@ function boot(E,document,window){
    if(s.owedHelp.length)paragraph(bar,"約束あり：余力があれば予定の後で手伝います（疲労+1）。","small");if(s.projects.some(x=>x.status==="active"))paragraph(bar,"家の計画が進行中です。成果は人生の足跡で確認できます。","small");
    paragraph(bar,"選んだ順番で実行します。疲労が高ければ休息を先に。","small");p.append(bar);
    p.append(el("h3","自由行動を選ぶ"));
-   const groups=[["学び・文芸",["A11","A12","A13","A16"]],["人との縁",["A14","A17","A19","A20"]],["暮らし・休息",["A15","A18","A21","A22"]]];
+   const groups=[["学び・文芸",["A11","A12","A13","A16"]],["人との縁",["A14","A17","A19","A20"]],["暮らし・休息",["A15","A18","A21","A22"]],["家族・新しい縁",["A23","A24","A25","A26"]]];
    for(const [label,ids] of groups){p.append(el("h4",label,"action-group"));const stack=el("div",null,"stack");
    for(const id of ids){
      const a=E.ACTIONS[id],current=selected.find(x=>x.id===id),r=el("div",null,"action-card");
@@ -151,6 +158,19 @@ function boot(E,document,window){
    }p.append(stack);}
    p.append(button("今季を終える",()=>transact(()=>E.advance(state,{turn:s.turn,duty:priority,actions:selected})),"primary wide finish"));return p;
  }
+ function familyPanel(s){
+   const p=panel("家族と縁"),f=E.familyStatus(s);
+   if(!f.partner){paragraph(p,"婚姻は人生の必須条件ではありません。望むなら「縁談の紹介を頼む」から新たな縁を結べます。","small");}
+   else{const c=f.partner,row=el("div",null,"person"),info=el("div",null,"person-info");
+     add(info,el("strong",c.name+"・"+c.age+"歳"),el("span",c.stage==="married"?"配偶者":"交流中の人物","bond-tag"),el("span",c.temper,"persona"),el("span","願い："+c.wish,"note"));
+     if(c.stage==="courtship"){info.append(meter("交流",c.exchanges,2,"trust"));paragraph(info,c.ready?"相手からの意思表示を待っています。":"文を交わしながら、相手の考えも尊重しましょう。","small");}
+     else paragraph(info,"家族と過ごした時間："+f.shared,"small");
+     add(row,portrait("partner"),info);p.append(row);
+   }
+   if(f.child){const row=el("div",null,"person"),info=el("div",null,"person-info");add(info,el("strong",f.child.name+"・"+f.child.age+"歳"),el("span","養育を担う子（架空）","note"));add(row,portrait("child"),info);p.append(row);}
+   if(s.familyLife.ended.length)paragraph(p,"婚姻を見送った縁："+s.familyLife.ended.map(id=>E.PARTNERS[s.route].find(x=>x.id===id).name).join("、"),"small");
+   return p;
+ }
  function lifePanel(s){
    const p=panel("人生の足跡"),g=el("div",null,"life-list");
    if(!s.milestones.length)paragraph(p,"まだ大きな節目はありません。技能を磨き、互いの信頼を育てましょう。","small");
@@ -164,7 +184,7 @@ function boot(E,document,window){
    const p=panel(),year=Math.floor(s.turn/4);p.append(el("h2",s.player.name+"の一年"));
    paragraph(p,year+"年目を終えました。"+(s.limit<E.MAX_TURNS?"来年も同じ人物で暮らすことができます。":"試作の五年間を終えました。"));
    const g=E.goalProgress(s);if(g)p.append(meter(g.name+(g.met?"：達成":""),g.value,g.target,"goal"));
-   p.append(stats(s),lifePanel(s));if(s.fictionRoles.length)paragraph(p,"架空の役割："+s.fictionRoles.join("、"));for(const item of s.chronicle.slice(-4))p.append(logCard(item));if(s.chronicle.length>4){const history=el("details");history.append(el("summary","過去の年の来歴を開く"));for(const item of s.chronicle.slice(0,-4).reverse())history.append(logCard(item));p.append(history);}
+   p.append(stats(s),lifePanel(s),familyPanel(s));if(s.fictionRoles.length)paragraph(p,"架空の役割："+s.fictionRoles.join("、"));for(const item of s.chronicle.slice(-4))p.append(logCard(item));if(s.chronicle.length>4){const history=el("details");history.append(el("summary","過去の年の来歴を開く"));for(const item of s.chronicle.slice(0,-4).reverse())history.append(logCard(item));p.append(history);}
    if(s.limit<E.MAX_TURNS)p.append(button("次の一年へ進む",()=>transact(()=>E.continueLife(state)),"primary wide"));
    p.append(button("別の人生を始める",()=>{resetAsk=true;render();},"wide"));return p;
  }
@@ -182,7 +202,7 @@ function boot(E,document,window){
    const grid=el("div",null,"grid"),left=el("div"),right=el("aside");
    if(s.pending){left.append(eventPanel(s));}else {left.append(choosePanel(s));}
    if(s.chronicle.length){const p=panel("これまでの来歴"),details=el("details");details.append(el("summary","来歴を開く（"+s.chronicle.length+"季）"));for(const item of s.chronicle.slice().reverse())details.append(logCard(item));p.append(details);left.append(p);}
-   right.append(goalPanel(s),stats(s),lifePanel(s),people(s));add(grid,left,right);root.append(grid);
+   right.append(goalPanel(s),stats(s),lifePanel(s),familyPanel(s),people(s));add(grid,left,right);root.append(grid);
  }
  read();render();
 }
