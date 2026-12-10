@@ -104,6 +104,17 @@ const server = http.createServer((req,res)=>{
     assert.equal(updated.career.level,1);assert.equal(updated.rank,null);
     assert(await careerPage.locator('.career-step.active').getByText('文書取りまとめ役',{exact:true}).isVisible());
     await careerContext.close();console.log('PASS browser career review and reload');
+    let world=E.create('K01',7);
+    for(let i=0;i<12;i++){if(world.turn===world.limit)world=E.continueLife(world);world=E.advance(world,{turn:i,duty:0,actions:[{id:'A18'}]},{events:false});}
+    const worldContext=await browser.newContext({viewport:{width:390,height:844}}),worldPage=await worldContext.newPage();
+    await worldPage.goto(url);await worldPage.evaluate(s=>localStorage.setItem('heian-court.g1.v1',JSON.stringify(s)),world);await worldPage.reload();
+    await worldPage.getByRole('button',{name:'次の一年へ進む'}).click();
+    assert(await worldPage.getByRole('heading',{name:'近ごろの消息'}).isVisible());
+    await worldPage.getByText('人物一覧・信頼関係',{exact:true}).click();
+    assert(await worldPage.getByText(/この人物の足跡/).first().isVisible());
+    await worldPage.getByText(/この人物の足跡/).first().click();
+    assert(await worldPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await worldContext.close();console.log('PASS browser autonomous world news and character histories');
     const context=await browser.newContext();const page=await context.newPage();
     await page.goto(url);await page.evaluate(()=>localStorage.setItem('heian-court.g1.v1','{broken'));await page.reload();
     await page.getByRole('heading',{name:'保存データを保護しています'}).waitFor();
